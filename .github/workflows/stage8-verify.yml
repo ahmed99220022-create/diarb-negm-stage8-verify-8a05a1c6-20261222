@@ -1,0 +1,71 @@
+name: stage8-verify-disposable
+on:
+  push:
+    branches: [verify]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+        env:
+          POSTGRES_USER: stage8synthetic
+          POSTGRES_PASSWORD: stage8-synthetic-only
+          POSTGRES_DB: stage8synthetic
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U stage8synthetic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      ENSURE_SWEEP_LIVE_PG_URL: postgres://stage8synthetic:stage8-synthetic-only@127.0.0.1:55432/stage8synthetic
+      RET_SWEEP_TEST_DB_URL: postgres://stage8synthetic:stage8-synthetic-only@127.0.0.1:55432/stage8synthetic
+      TZ: Africa/Cairo
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Secret scan first (supplychain)
+        run: bash .github/ci/supplychain-check.sh
+      - name: Install backend deps
+        working-directory: backend
+        run: npm ci --ignore-scripts && npm rebuild bcrypt @parcel/watcher
+      - name: 1 eslint (full lint)
+        working-directory: backend
+        run: npm run lint
+      - name: 2 tsc (full tsconfig, specs included)
+        if: always()
+        working-directory: backend
+        run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+      - name: 3 frontend size budget (not raised)
+        if: always()
+        run: bash .github/ci/frontend-size-check.sh
+      - name: 4 i18n coverage (ceiling 49, strict duplicates)
+        if: always()
+        run: node tools/i18n-coverage.mjs --max-untranslated=49 --strict-duplicates
+      - name: 5 jest affected suites
+        if: always()
+        working-directory: backend
+        run: >-
+          NODE_OPTIONS='--max-old-space-size=4096'
+          ./node_modules/.bin/jest --runInBand
+          src/assistant-ai-adv-20261222.spec.ts
+          src/ensure-concurrency-sweep-20261222.spec.ts
+          src/returning-sweep-20261222.spec.ts
+          src/coverage-ai-fix-20261221.spec.ts
+          src/stage5-reliability-audit.spec.ts
+          src/catalog-extra-20261221.spec.ts
+          src/stage5-catalog-classifieds-audit.spec.ts
+          src/coverage-mail-fix-20261221.spec.ts
+          src/reliability8-health-push-20261222.spec.ts
+          src/i18n-coverage-gaps-frontend.spec.ts
