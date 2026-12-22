@@ -241,7 +241,7 @@ jobs:
       - name: Build backend image for scan
         run: docker build -t diarb-negm-backend:ci backend
       - name: Trivy image scan (HIGH/CRITICAL, fixable only)
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
         with:
           image-ref: diarb-negm-backend:ci
           # Pin the Trivy binary itself (coverage-infra P2-6), not
@@ -267,7 +267,7 @@ jobs:
       # REVIEW-BY 2027-01-22 (owner: platform owner; adv8 P1-4):
       # MEDIUM/unfixed report-only; re-triage before renewing.
       - name: Trivy MEDIUM + unfixed report (non-blocking)
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
         continue-on-error: true
         with:
           image-ref: diarb-negm-backend:ci
@@ -284,7 +284,7 @@ jobs:
       # REVIEW-BY 2027-01-22 (owner: platform owner; adv8 P1-4):
       # filesystem scan report-only; re-triage before renewing.
       - name: Trivy filesystem scan (vuln+secret+misconfig, report only)
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
         continue-on-error: true
         with:
           scan-type: fs
