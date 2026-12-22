@@ -42,30 +42,46 @@ jobs:
         run: npm ci --ignore-scripts && npm rebuild bcrypt @parcel/watcher
       - name: 1 eslint (full lint)
         working-directory: backend
-        run: npm run lint
+        run: |
+          set +e; npm run lint > /tmp/eslint.log 2>&1; echo $? > /tmp/eslint.code; tail -n 5 /tmp/eslint.log; true
       - name: 2 tsc (full tsconfig, specs included)
-        if: always()
         working-directory: backend
-        run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+        run: |
+          set +e; ./node_modules/.bin/tsc --noEmit -p tsconfig.json > /tmp/tsc.log 2>&1; echo $? > /tmp/tsc.code; tail -n 5 /tmp/tsc.log; true
       - name: 3 frontend size budget (not raised)
-        if: always()
-        run: bash .github/ci/frontend-size-check.sh
+        run: |
+          set +e; bash .github/ci/frontend-size-check.sh > /tmp/size.log 2>&1; echo $? > /tmp/size.code; cat /tmp/size.log; true
       - name: 4 i18n coverage (ceiling 49, strict duplicates)
-        if: always()
-        run: node tools/i18n-coverage.mjs --max-untranslated=49 --strict-duplicates
+        run: |
+          set +e; node tools/i18n-coverage.mjs --max-untranslated=49 --strict-duplicates > /tmp/i18n.log 2>&1; echo $? > /tmp/i18n.code; tail -n 5 /tmp/i18n.log; true
       - name: 5 jest affected suites
-        if: always()
         working-directory: backend
-        run: >-
-          NODE_OPTIONS='--max-old-space-size=4096'
-          ./node_modules/.bin/jest --runInBand
-          src/assistant-ai-adv-20261222.spec.ts
-          src/ensure-concurrency-sweep-20261222.spec.ts
-          src/returning-sweep-20261222.spec.ts
-          src/coverage-ai-fix-20261221.spec.ts
-          src/stage5-reliability-audit.spec.ts
-          src/catalog-extra-20261221.spec.ts
-          src/stage5-catalog-classifieds-audit.spec.ts
-          src/coverage-mail-fix-20261221.spec.ts
-          src/reliability8-health-push-20261222.spec.ts
-          src/i18n-coverage-gaps-frontend.spec.ts
+        run: |
+          set +e
+          NODE_OPTIONS='--max-old-space-size=4096' ./node_modules/.bin/jest --runInBand \
+            src/assistant-ai-adv-20261222.spec.ts \
+            src/ensure-concurrency-sweep-20261222.spec.ts \
+            src/returning-sweep-20261222.spec.ts \
+            src/coverage-ai-fix-20261221.spec.ts \
+            src/stage5-reliability-audit.spec.ts \
+            src/catalog-extra-20261221.spec.ts \
+            src/stage5-catalog-classifieds-audit.spec.ts \
+            src/coverage-mail-fix-20261221.spec.ts \
+            src/reliability8-health-push-20261222.spec.ts \
+            src/i18n-coverage-gaps-frontend.spec.ts > /tmp/jest.log 2>&1
+          echo $? > /tmp/jest.code; tail -n 5 /tmp/jest.log; true
+      - name: SUMMARY stage8
+        if: always()
+        run: |
+          echo "===STAGE8-SUMMARY-BEGIN==="
+          for n in eslint tsc size i18n jest; do echo "$n exit=$(cat /tmp/$n.code 2>/dev/null || echo missing)"; done
+          echo "--eslint problems line--"; grep -E "problems \(" /tmp/eslint.log | tail -n 3 || true
+          echo "--eslint error files top25--"; grep -oE "^/home/runner/work/[^ ]+\.(ts|js|mjs|html)" /tmp/eslint.log | sort | uniq -c | sort -rn | head -n 25 || true
+          echo "--tsc errors count + first25--"; grep -c "error TS" /tmp/tsc.log || true; grep "error TS" /tmp/tsc.log | head -n 25 || true
+          echo "--size--"; cat /tmp/size.log || true
+          echo "--i18n tail25--"; tail -n 25 /tmp/i18n.log || true
+          echo "--jest suites--"; grep -E "^(PASS|FAIL) " /tmp/jest.log || true
+          echo "--jest summary--"; grep -E "^(Test Suites|Tests|Snapshots):" /tmp/jest.log || true
+          echo "--jest failure heads--"; grep -E "●" /tmp/jest.log | head -n 30 || true
+          echo "===STAGE8-SUMMARY-END==="
+          test "$(cat /tmp/eslint.code)" = 0 && test "$(cat /tmp/tsc.code)" = 0 && test "$(cat /tmp/size.code)" = 0 && test "$(cat /tmp/i18n.code)" = 0 && test "$(cat /tmp/jest.code)" = 0
