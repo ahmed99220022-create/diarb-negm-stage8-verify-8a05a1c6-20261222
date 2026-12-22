@@ -1,7 +1,7 @@
 name: stage8-verify-disposable
 on:
   push:
-    branches: [verify]
+    branches: [verify, main]
 permissions:
   contents: read
 jobs:
