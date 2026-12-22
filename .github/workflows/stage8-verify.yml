@@ -73,6 +73,7 @@ jobs:
       - name: SUMMARY stage8
         if: always()
         run: |
+          exec > >(tee /tmp/summary.txt) 2>&1
           echo "===STAGE8-SUMMARY-BEGIN==="
           for n in eslint tsc size i18n jest; do echo "$n exit=$(cat /tmp/$n.code 2>/dev/null || echo missing)"; done
           echo "--eslint problems line--"; grep -E "problems \(" /tmp/eslint.log | tail -n 3 || true
@@ -85,3 +86,16 @@ jobs:
           echo "--jest failure heads--"; grep -E "●" /tmp/jest.log | head -n 30 || true
           echo "===STAGE8-SUMMARY-END==="
           test "$(cat /tmp/eslint.code)" = 0 && test "$(cat /tmp/tsc.code)" = 0 && test "$(cat /tmp/size.code)" = 0 && test "$(cat /tmp/i18n.code)" = 0 && test "$(cat /tmp/jest.code)" = 0
+      - name: Upload summary artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stage8-summary
+          path: |
+            /tmp/summary.txt
+            /tmp/eslint.log
+            /tmp/tsc.log
+            /tmp/size.log
+            /tmp/i18n.log
+            /tmp/jest.log
+          retention-days: 1
